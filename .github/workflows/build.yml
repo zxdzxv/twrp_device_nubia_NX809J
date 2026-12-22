@@ -78,17 +78,24 @@ jobs:
       with:
         create-symlink: true
 
-    - name: Setup extra swap
+    - name: Setup swap
       run: |
         echo "Memory and swap before:"
         free -h
-        # GitHub's ubuntu-latest runner kernel (e.g. 7.0.0-1024-azure) may not
-        # have a matching linux-modules-extra package in apt, which made the old
-        # zram step fail before the build started. Use a plain swap file instead.
-        sudo fallocate -l 16G /swapfile-extra
-        sudo chmod 600 /swapfile-extra
-        sudo mkswap /swapfile-extra
-        sudo swapon /swapfile-extra
+        # The GitHub runner image may not have a matching linux-modules-extra
+        # package for its current kernel, so do not fail the job over zram.
+        if sudo modprobe zram 2>/dev/null && DEV=$(sudo zramctl --find --size 14G 2>/dev/null); then
+          echo "using zram: $DEV"
+          sudo mkswap "$DEV"
+          sudo swapon "$DEV"
+        else
+          echo "zram unavailable; adding an 8G swap file on the build volume"
+          SWAPFILE="${GITHUB_WORKSPACE}/swapfile-extra"
+          sudo fallocate -l 8G "$SWAPFILE"
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE"
+        fi
         echo "Memory and swap after:"
         free -h
         sudo swapon --show
