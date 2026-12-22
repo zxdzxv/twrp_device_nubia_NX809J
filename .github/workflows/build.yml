@@ -78,14 +78,20 @@ jobs:
       with:
         create-symlink: true
 
-    - name: Setup zram
+    - name: Setup extra swap
       run: |
-        sudo apt install linux-modules-extra-$(uname -r) zram-tools -y
-        sudo modprobe zram
-        sudo sed -i 's/^#PERCENT=50/PERCENT=90/' /etc/default/zramswap
-        sudo sed -i 's/^#PRIORITY=100/PRIORITY=1000/' /etc/default/zramswap
-        sudo systemctl restart zramswap
-        zramctl
+        echo "Memory and swap before:"
+        free -h
+        # GitHub's ubuntu-latest runner kernel (e.g. 7.0.0-1024-azure) may not
+        # have a matching linux-modules-extra package in apt, which made the old
+        # zram step fail before the build started. Use a plain swap file instead.
+        sudo fallocate -l 16G /swapfile-extra
+        sudo chmod 600 /swapfile-extra
+        sudo mkswap /swapfile-extra
+        sudo swapon /swapfile-extra
+        echo "Memory and swap after:"
+        free -h
+        sudo swapon --show
 
     - name: Setup environment
       run: |
